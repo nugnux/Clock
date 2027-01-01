@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />;
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Clock</title>
   <!-- Inter for clean UI/date text & JetBrains Mono for crisp tabular digits -->
@@ -127,6 +127,35 @@
 
     /* Slightly smaller when seconds are visible on narrow screens */
     #time-display.with-seconds {
+      font-size: clamp(2.8rem, 12.5vw, 14rem);
+    }
+
+    #seconds-wrap.hidden {
+      display: none;
+    }
+
+    #ampm {
+      font-size: clamp(1rem, 3vw, 2.2rem);
+      font-weight: 400;
+      margin-left: 0.45em;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      transition: color 0.35s ease;
+    }
+
+    #ampm.hidden {
+      display: none;
+    }
+
+    #date-display {
+      margin-top: 1rem;
+      font-size: clamp(0.95rem, 2.2vw, 1.45rem);
+      font-weight: 400;
+      letter-spacing: 0.03em;
+      color: var(--text-secondary);
+      transition: color 0.35s ease;
+    }
+
     /* Auto-hiding minimal toolbars */
     .floating-toolbar {
       position: fixed;
@@ -268,6 +297,20 @@
       }
     }
   </style>
+</head>
+<body>
+  <!-- Optional custom background image & scrim layers -->
+  <div id="bg-layer" aria-hidden="true"></div>
+  <div id="bg-scrim" aria-hidden="true"></div>
+
+  <!-- Centered Clock Display -->
+  <main id="clock-wrapper">
+    <div id="time-display" class="with-seconds" aria-live="polite">
+      <span id="hours">00</span><span>:</span><span id="minutes">00</span><span id="seconds-wrap"><span>:</span><span id="seconds">00</span></span><span id="ampm" class="hidden">AM</span>
+    </div>
+    <div id="date-display"></div>
+  </main>
+
   <!-- Minimal Auto-Hiding Color Switch Toolbar (Bottom-Left) -->
   <nav id="color-toolbar" class="floating-toolbar" aria-label="Clock Text Color">
     <button
@@ -572,6 +615,17 @@
       });
 
       document.addEventListener("fullscreenchange", updateFullscreenIcon);
+
+      // Sync clock updates accurately to the start of each second
+      function startClockLoop() {
+        updateClock();
+        const now = new Date();
+        const delay = 1000 - now.getMilliseconds();
+        setTimeout(() => {
+          updateClock();
+          setInterval(updateClock, 1000);
+        }, delay);
+      }
 
       // Initialize
       applyPrefs();
