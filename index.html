@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />;
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clock</title>
+  <!-- Inter for clean UI/date text & JetBrains Mono for crisp tabular digits -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@200;300;400;500&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Theme variables */
+    :root,
+    [data-theme="dark"] {
+      --bg-color: #09090b;
+      --text-primary: #f4f4f5;
+      --text-secondary: rgba(244, 244, 245, 0.52);
+      --toolbar-bg: rgba(24, 24, 27, 0.65);
+      --toolbar-border: rgba(255, 255, 255, 0.1);
+      --toolbar-hover: rgba(255, 255, 255, 0.12);
+      --overlay-scrim: rgba(9, 9, 11, 0.45);
+    }
+
+    [data-theme="light"] {
+      --bg-color: #fafafa;
+      --text-primary: #18181b;
+      --text-secondary: rgba(24, 24, 27, 0.55);
+      --toolbar-bg: rgba(255, 255, 255, 0.72);
+      --toolbar-border: rgba(24, 24, 27, 0.12);
+      --toolbar-hover: rgba(24, 24, 27, 0.08);
+      --overlay-scrim: rgba(250, 250, 250, 0.42);
+    }
+
+    [data-theme="gray"] {
+      --bg-color: #1f2226;
+      --text-primary: #e4e6eb;
+      --text-secondary: rgba(228, 230, 235, 0.5);
+      --toolbar-bg: rgba(42, 46, 52, 0.7);
+      --toolbar-border: rgba(255, 255, 255, 0.1);
+      --toolbar-hover: rgba(255, 255, 255, 0.1);
+      --overlay-scrim: rgba(31, 34, 38, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-color);
+      color: var(--text-primary);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      transition: background-color 0.35s ease, color 0.35s ease;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* Optional custom background image layer */
+    #bg-layer {
+      position: fixed;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    #bg-layer.active {
+      opacity: 1;
+    }
+
+    /* Soft scrim over custom wallpaper so the clock stays legible */
+    #bg-scrim {
+      position: fixed;
+      inset: 0;
+      background: var(--overlay-scrim);
+      opacity: 0;
+      transition: opacity 0.45s ease, background 0.35s ease;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    #bg-scrim.active {
+      opacity: 1;
+    }
+
+    /* Centered clock container */
+    #clock-wrapper {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    /* Massive responsive tabular clock */
+    #time-display {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+        Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      font-weight: 300;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      font-size: clamp(3.6rem, 16vw, 17rem);
+      display: inline-flex;
+      align-items: baseline;
+      justify-content: center;
+      transition: font-size 0.3s ease;
+    }
+
+    /* Slightly smaller when seconds are visible on narrow screens */
+    #time-display.with-seconds {
+      font-size: clamp(2.75rem, 12.8vw, 14rem);
+    }
+
+    #seconds-wrap {
+      display: inline-flex;
+      align-items: baseline;
+    }
+
+    #seconds-wrap.hidden {
+      display: none;
+    }
+
+    .colon {
+      opacity: 0.45;
+      margin: 0 0.04em;
+    }
+
+    #ampm {
+      font-family: "Inter", sans-serif;
+      font-size: clamp(1rem, 2.8vw, 2.6rem);
+      font-weight: 400;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      margin-left: 0.35em;
+      text-transform: uppercase;
+    }
+
+    #ampm.hidden {
+      display: none;
+    }
+
+    /* Subtle date underneath */
+    #date-display {
+      margin-top: clamp(0.75rem, 2.4vw, 2rem);
+      font-size: clamp(0.95rem, 2vw, 1.5rem);
+      font-weight: 300;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    /* Auto-hiding minimal toolbar in bottom-right corner */
+    #toolbar {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.45rem;
+      border-radius: 9999px;
+      background: var(--toolbar-bg);
+      border: 1px solid var(--toolbar-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.35s ease, transform 0.35s ease,
+        background-color 0.35s ease, border-color 0.35s ease;
+      pointer-events: none;
+    }
+
+    #toolbar.visible,
+    #toolbar:hover,
+    #toolbar:focus-within {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .tb-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: "Inter", sans-serif;
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 0.5rem 0.75rem;
+      border-radius: 9999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      transition: background-color 0.2s ease, opacity 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .tb-btn:hover {
+      background: var(--toolbar-hover);
+    }
+
+    .tb-btn.active {
+      background: var(--toolbar-hover);
+    }
+
+    .tb-divider {
+      width: 1px;
+      height: 1.1rem;
+      background: var(--toolbar-border);
+      margin: 0 0.15rem;
+    }
+
+    /* Hide native file input */
+    #bg-file-input {
+      display: none;
+    }
+
+    /* Mobile spacing adjustment */
+    @media (max-width: 640px) {
+      #toolbar {
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%) translateY(6px);
+        max-width: calc(100vw - 1.5rem);
+        justify-content: center;
+        border-radius: 1.25rem;
+      }
+
+      #toolbar.visible,
+      #toolbar:hover,
+      #toolbar:focus-within {
+        transform: translateX(-50%) translateY(0);
+      }
+
+      .tb-divider {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Optional custom background image & legibility scrim -->
+  <div id="bg-layer" aria-hidden="true"></div>
+  <div id="bg-scrim" aria-hidden="true"></div>
+
+  <!-- Centered Clock -->
+  <main id="clock-wrapper" aria-live="off">
+    <div id="time-display" class="with-seconds" role="timer">
+      <span id="hours">00</span><span class="colon">:</span><span id="minutes">00</span><span id="seconds-wrap"><span class="colon">:</span><span id="seconds">00</span></span><span id="ampm" class="hidden">AM</span>
+    </div>
+    <div id="date-display">Friday, January 1, 2027</div>
+  </main>
+
+  <!-- Minimal Auto-Hiding Settings Toolbar -->
+  <nav id="toolbar" aria-label="Clock Settings">
+    <button id="btn-format" class="tb-btn" type="button" title="Toggle 12-hour / 24-hour format">
+      24H
+    </button>
+    <button id="btn-seconds" class="tb-btn" type="button" title="Toggle seconds">
+      SEC
+    </button>
+
+    <div class="tb-divider" aria-hidden="true"></div>
+
+    <button id="btn-theme" class="tb-btn" type="button" title="Cycle theme (Dark / Light / Gray)">
+      Dark
+    </button>
+
+    <div class="tb-divider" aria-hidden="true"></div>
+
+    <button id="btn-bg" class="tb-btn" type="button" title="Pick a local wallpaper image">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+        <polyline points="21 15 16 10 5 21"></polyline>
+      </svg>
+      <span id="bg-label">BG</span>
+    </button>
+    <button id="btn-bg-clear" class="tb-btn" type="button" title="Remove background image" style="display: none;">
+      ✕
+    </button>
+    <input id="bg-file-input" type="file" accept="image/*" />
+
+    <div class="tb-divider" aria-hidden="true"></div>
+
+    <button id="btn-fullscreen" class="tb-btn" type="button" title="Toggle fullscreen">
+      <svg id="fs-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="15 3 21 3 21 9"></polyline>
+        <polyline points="9 21 3 21 3 15"></polyline>
+        <line x1="21" y1="3" x2="14" y2="10"></line>
+        <line x1="3" y1="21" x2="10" y2="14"></line>
+      </svg>
+    </button>
+  </nav>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // DOM elements
+      const timeDisplay = document.getElementById("time-display");
+      const hoursEl = document.getElementById("hours");
+      const minutesEl = document.getElementById("minutes");
+      const secondsEl = document.getElementById("seconds");
+      const secondsWrap = document.getElementById("seconds-wrap");
+      const ampmEl = document.getElementById("ampm");
+      const dateEl = document.getElementById("date-display");
+
+      const toolbar = document.getElementById("toolbar");
+      const btnFormat = document.getElementById("btn-format");
+      const btnSeconds = document.getElementById("btn-seconds");
+      const btnTheme = document.getElementById("btn-theme");
+      const btnBg = document.getElementById("btn-bg");
+      const btnBgClear = document.getElementById("btn-bg-clear");
+      const bgFileInput = document.getElementById("bg-file-input");
+      const bgLayer = document.getElementById("bg-layer");
+      const bgScrim = document.getElementById("bg-scrim");
+      const btnFullscreen = document.getElementById("btn-fullscreen");
+      const fsIcon = document.getElementById("fs-icon");
+
+      // Preferences state (persisted in localStorage)
+      const STORAGE_KEY = "minimal-clock-prefs-v1";
+      const THEMES = ["dark", "light", "gray"];
+      const THEME_LABELS = { dark: "Dark", light: "Light", gray: "Gray" };
+
+      let prefs = {
+        is24h: true,
+        showSeconds: true,
+        theme: "dark",
+      };
+
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (typeof parsed.is24h === "boolean") prefs.is24h = parsed.is24h;
+          if (typeof parsed.showSeconds === "boolean") prefs.showSeconds = parsed.showSeconds;
+          if (THEMES.includes(parsed.theme)) prefs.theme = parsed.theme;
+        }
+      } catch (err) {
+        // Ignore storage errors (e.g. private browsing restrictions)
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+        } catch (err) {
+          // Ignore storage errors
+        }
+      }
+
+      function pad(n) {
+        return n < 10 ? "0" + n : String(n);
+      }
+
+      // Apply visual preferences to DOM
+      function applyPrefs() {
+        document.documentElement.setAttribute("data-theme", prefs.theme);
+        btnTheme.textContent = THEME_LABELS[prefs.theme];
+        btnFormat.textContent = prefs.is24h ? "24H" : "12H";
+        btnSeconds.classList.toggle("active", prefs.showSeconds);
+
+        secondsWrap.classList.toggle("hidden", !prefs.showSeconds);
+        timeDisplay.classList.toggle("with-seconds", prefs.showSeconds);
+        ampmEl.classList.toggle("hidden", prefs.is24h);
+
+        updateClock();
+      }
+
+      // Update clock & date text
+      function updateClock() {
+        const now = new Date();
+        let h = now.getHours();
+        const m = now.getMinutes();
+        const s = now.getSeconds();
+
+        if (!prefs.is24h) {
+          const ampm = h >= 12 ? "PM" : "AM";
+          h = h % 12;
+          if (h === 0) h = 12;
+          ampmEl.textContent = ampm;
+        }
+
+        hoursEl.textContent = pad(h);
+        minutesEl.textContent = pad(m);
+        secondsEl.textContent = pad(s);
+
+        const formattedDate = now.toLocaleDateString(undefined, {
+          weekday: "long",
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        });
+        if (dateEl.textContent !== formattedDate) {
+          dateEl.textContent = formattedDate;
+        }
+      }
+
+      // Sync tick tightly to the start of each real second
+      function startClockLoop() {
+        updateClock();
+        const now = Date.now();
+        const delay = 1000 - (now % 1000);
+        setTimeout(() => {
+          updateClock();
+          setInterval(updateClock, 1000);
+        }, delay);
+      }
+
+      // Auto-hide toolbar after inactivity
+      let hideTimer = null;
+      function showToolbarTemporarily() {
+        toolbar.classList.add("visible");
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => {
+          toolbar.classList.remove("visible");
+        }, 2800);
+      }
+
+      ["mousemove", "mousedown", "touchstart", "keydown"].forEach((evt) => {
+        window.addEventListener(evt, showToolbarTemporarily, { passive: true });
+      });
+
+      // Control handlers
+      btnFormat.addEventListener("click", () => {
+        prefs.is24h = !prefs.is24h;
+        savePrefs();
+        applyPrefs();
+      });
+
+      btnSeconds.addEventListener("click", () => {
+        prefs.showSeconds = !prefs.showSeconds;
+        savePrefs();
+        applyPrefs();
+      });
+
+      btnTheme.addEventListener("click", () => {
+        const nextIdx = (THEMES.indexOf(prefs.theme) + 1) % THEMES.length;
+        prefs.theme = THEMES[nextIdx];
+        savePrefs();
+        applyPrefs();
+      });
+
+      // Local custom background image picker
+      let currentBgUrl = null;
+      btnBg.addEventListener("click", () => {
+        bgFileInput.click();
+      });
+
+      bgFileInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        try {
+          if (currentBgUrl) URL.revokeObjectURL(currentBgUrl);
+          currentBgUrl = URL.createObjectURL(file);
+          bgLayer.style.backgroundImage = `url("${currentBgUrl}")`;
+          bgLayer.classList.add("active");
+          bgScrim.classList.add("active");
+          btnBgClear.style.display = "inline-flex";
+        } catch (err) {
+          // Silently ignore invalid image selections
+        }
+        bgFileInput.value = "";
+      });
+
+      btnBgClear.addEventListener("click", () => {
+        bgLayer.classList.remove("active");
+        bgScrim.classList.remove("active");
+        btnBgClear.style.display = "none";
+        setTimeout(() => {
+          bgLayer.style.backgroundImage = "";
+          if (currentBgUrl) {
+            URL.revokeObjectURL(currentBgUrl);
+            currentBgUrl = null;
+          }
+        }, 450);
+      });
+
+      // Fullscreen toggle
+      function updateFullscreenIcon() {
+        const isFs = Boolean(document.fullscreenElement);
+        fsIcon.innerHTML = isFs
+          ? '<polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line>'
+          : '<polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line>';
+      }
+
+      btnFullscreen.addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+
+      document.addEventListener("fullscreenchange", updateFullscreenIcon);
+
+      // Initialize
+      applyPrefs();
+      startClockLoop();
+      showToolbarTemporarily();
+    })();
+  </script>
+</body>
+</html>
